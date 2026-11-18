@@ -84,13 +84,13 @@ int main(int argc, char *argv[]) {
         }
         fprintf(out_file, "0x%02x", shader_source[i]);
         if (i < len-1) {
-            fprintf(out_file, ", ", shader_source[i]);
+            fprintf(out_file, ", ");
         }
     }
 
     fprintf(out_file, "\n};\n");
     //fprintf(out_file, "const size_t GEN_SHADER_SOURCE_LEN = %ld;\n", len);
-    fprintf(out_file, "const size_t GEN_SHADER_SOURCE_LEN = sizeof(GEN_SHADER_SOURCE) / sizeof(GEN_SHADER_SOURCE[0]);\n", len);
+    fprintf(out_file, "const size_t GEN_SHADER_SOURCE_LEN = sizeof(GEN_SHADER_SOURCE) / sizeof(GEN_SHADER_SOURCE[0]);\n");
 
     if (fclose(out_file) == EOF) {
         return 1;

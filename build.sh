@@ -7,7 +7,7 @@ TARGET="${TARGET:-main}"
 
 echo Start build
 
-${CC} -o gen_shader gen_shader.c && ./gen_shader shader.wgsl
+${CC} -std=c99 -Wall -O0 -g -o gen_shader gen_shader.c && ./gen_shader shader.wgsl
 
 ${CC} \
     -std=c99 \
