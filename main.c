@@ -316,8 +316,8 @@ int main(int argc, char **argv) {
     float red = 0.0;
     float step = 0.01;
     bool needs_reconfigure = false;
-    float rotangle = 0.0;
-    const float rotstep = 0.1;
+    //float rotangle = 0.0;
+    //const float rotstep = 0.1;
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -331,7 +331,7 @@ int main(int argc, char **argv) {
             }
 
             if (fabs(gamepad_state.axes[0]) > 0.1) {
-                rotangle -= gamepad_state.axes[0] * rotstep;
+                //rotangle -= gamepad_state.axes[0] * rotstep;
             }
         }
 
