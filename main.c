@@ -243,7 +243,6 @@ int main(int argc, char **argv) {
     point_buf_desc.size = sizeof(point_data);
     point_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
     WGPUBuffer point_buf = wgpuDeviceCreateBuffer(device, &point_buf_desc);
-
     wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
 
     WGPUBufferDescriptor index_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
@@ -251,8 +250,14 @@ int main(int argc, char **argv) {
     index_buf_desc.size = sizeof(index_data);
     index_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Index;
     WGPUBuffer index_buf = wgpuDeviceCreateBuffer(device, &index_buf_desc);
-
     wgpuQueueWriteBuffer(queue, index_buf, 0, index_data, index_buf_desc.size);
+
+    WGPUBufferDescriptor uniform_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+    uniform_buf_desc.size = 4 * sizeof(float);
+    uniform_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform;
+    WGPUBuffer uniform_buf = wgpuDeviceCreateBuffer(device, &uniform_buf_desc);
+    float cur_time = 1.0f;
+    wgpuQueueWriteBuffer(queue, uniform_buf, 0, &cur_time, sizeof(cur_time));
 
     WGPUVertexAttribute position_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
     position_attrib.shaderLocation = 0;
@@ -284,11 +289,55 @@ int main(int argc, char **argv) {
     module_desc.nextInChain = &wgsl_desc.chain;
     WGPUShaderModule shader_module = wgpuDeviceCreateShaderModule(device, &module_desc);
 
+
+
+
+
+    WGPUBindGroupLayoutEntry bind_group_layout_entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+    bind_group_layout_entry.binding = 0;
+    bind_group_layout_entry.visibility = WGPUShaderStage_Vertex;
+    bind_group_layout_entry.buffer.type = WGPUBufferBindingType_Uniform;
+    bind_group_layout_entry.buffer.minBindingSize = uniform_buf_desc.size;
+
+
+    WGPUBindGroupLayoutDescriptor bind_group_layout_desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    bind_group_layout_desc.nextInChain = NULL;
+    bind_group_layout_desc.entryCount = 1;
+    bind_group_layout_desc.entries = &bind_group_layout_entry;
+    WGPUBindGroupLayout bind_group_layout = wgpuDeviceCreateBindGroupLayout(device, &bind_group_layout_desc);
+
+    WGPUPipelineLayoutDescriptor pipeline_layout_desc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+    pipeline_layout_desc.nextInChain = NULL;
+    pipeline_layout_desc.bindGroupLayoutCount = 1;
+    pipeline_layout_desc.bindGroupLayouts = &bind_group_layout;
+    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(device, &pipeline_layout_desc);
+
+
+    WGPUBindGroupEntry bind_group_entry = WGPU_BIND_GROUP_ENTRY_INIT;
+    bind_group_entry.binding = 0;
+    bind_group_entry.buffer = uniform_buf;
+    bind_group_entry.offset = 0;
+    bind_group_entry.size = uniform_buf_desc.size;
+
+    WGPUBindGroupDescriptor bind_group_desc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
+    bind_group_desc.layout = bind_group_layout;
+    bind_group_desc.entryCount = 1;
+    bind_group_desc.entries = &bind_group_entry;
+    WGPUBindGroup bind_group = wgpuDeviceCreateBindGroup(device, &bind_group_desc);
+ 
+
+
+
+
+
+
+
     WGPURenderPipelineDescriptor pipeline_desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     pipeline_desc.vertex.module = shader_module;
     pipeline_desc.vertex.entryPoint = to_wgpu_string_view("vs_main");
     pipeline_desc.vertex.bufferCount = 1;
     pipeline_desc.vertex.buffers = &vertex_buf_layout;
+    pipeline_desc.layout = pipeline_layout;
 
 
     WGPUFragmentState fragment_state = WGPU_FRAGMENT_STATE_INIT;
@@ -340,7 +389,10 @@ int main(int argc, char **argv) {
         //    vertex_data[idx+1] = x*sinf(rotangle) + y*cosf(rotangle);
         //}
 
-        wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
+        //wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
+
+        cur_time = glfwGetTime();
+        wgpuQueueWriteBuffer(queue, uniform_buf, 0, &cur_time, sizeof(float));
 
         glfwGetFramebufferSize(window, &width, &height);
 
@@ -399,6 +451,8 @@ int main(int argc, char **argv) {
 
         wgpuRenderPassEncoderSetIndexBuffer(render_pass, index_buf, WGPUIndexFormat_Uint16, 0, wgpuBufferGetSize(index_buf));
 
+        wgpuRenderPassEncoderSetBindGroup(render_pass, 0, bind_group, 0, NULL);
+
         wgpuRenderPassEncoderDrawIndexed(render_pass, index_count, 1, 0, 0, 0);
 
         wgpuRenderPassEncoderEnd(render_pass);
@@ -420,12 +474,17 @@ int main(int argc, char **argv) {
  
     wgpuBufferRelease(point_buf);
     wgpuBufferRelease(index_buf);
+    wgpuBufferRelease(uniform_buf);
 
     wgpuSurfaceUnconfigure(surface);
     wgpuSurfaceRelease(surface);
 
     glfwDestroyWindow(window);
     glfwTerminate();
+
+    wgpuPipelineLayoutRelease(pipeline_layout);
+    wgpuBindGroupLayoutRelease(bind_group_layout);
+    wgpuBindGroupRelease(bind_group);
 
     wgpuShaderModuleRelease(shader_module);
     wgpuRenderPipelineRelease(render_pipeline);
