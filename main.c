@@ -221,20 +221,35 @@ int main(int argc, char **argv) {
     WGPUQueue queue = wgpuDeviceGetQueue(device);
 
 
-    const float vertex_data_init[] = {
-        -0.45f, 0.5f,
-        0.45f, 0.5f,
-        0.0f, -0.5f
-    };
+    //const float vertex_data_init[] = {
+    //    -0.45f, 0.5f,
+    //    0.45f, 0.5f,
+    //    0.0f, -0.5f
+    //};
+
+    //const float vertex_data[] = {
+    //    -0.45f, 0.5f,
+    //    0.45f, 0.5f,
+    //    0.0f, -0.5f
+    //};
 
     float vertex_data[] = {
-        -0.45f, 0.5f,
-        0.45f, 0.5f,
-        0.0f, -0.5f
+        // x0,  y0,  r0,  g0,  b0
+        -0.45f, 0.5f, 1.0f, 1.0f, 0.0f, // (yellow)
+    
+        // x1,  y1,  r1,  g1,  b1
+        0.45f, 0.5f, 1.0f, 0.0f, 1.0f, // (magenta)
+    
+        // ...
+        0.0f,  -0.5f, 0.0f, 1.0f, 1.0f, // (cyan)
+        0.47f, 0.47f, 1.0f, 0.0f, 0.0f, // (red)
+        0.25f,  0.0f, 0.0f, 1.0f, 0.0f, // (green)
+        0.69f,  0.0f, 0.0f, 0.0f, 1.0f  // (blue)
     };
 
-    const size_t vertex_data_size = sizeof(vertex_data) / sizeof(float);
-    const size_t vertex_count = vertex_data_size / 2;
+    const size_t stride_count = 5;
+    const size_t vertex_data_size = sizeof(vertex_data) / sizeof(vertex_data[0]);
+    const size_t vertex_count = vertex_data_size / stride_count;
 
     WGPUBufferDescriptor vertex_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     vertex_buf_desc.size = sizeof(vertex_data);
@@ -248,11 +263,21 @@ int main(int argc, char **argv) {
     position_attrib.format = WGPUVertexFormat_Float32x2;
     position_attrib.offset = 0;
 
+    WGPUVertexAttribute color_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
+    color_attrib.shaderLocation = 1;
+    color_attrib.format = WGPUVertexFormat_Float32x3;
+    color_attrib.offset = 2 * sizeof(vertex_data[0]);
+
+    WGPUVertexAttribute vertex_attribs[] = {
+        position_attrib,
+	color_attrib,
+    };
+
 
     WGPUVertexBufferLayout vertex_buf_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-    vertex_buf_layout.attributeCount = 1;
-    vertex_buf_layout.attributes = &position_attrib;
-    vertex_buf_layout.arrayStride = 2 * sizeof(float);
+    vertex_buf_layout.attributeCount = sizeof(vertex_attribs) / sizeof(WGPUVertexAttribute);
+    vertex_buf_layout.attributes = vertex_attribs;
+    vertex_buf_layout.arrayStride = stride_count * sizeof(vertex_data[0]);
     vertex_buf_layout.stepMode = WGPUVertexStepMode_Vertex;
 
 
@@ -310,14 +335,14 @@ int main(int argc, char **argv) {
             }
         }
 
-        for (size_t i = 0; i < vertex_count; ++i) {
-            const size_t idx = i*2;
-            float x = vertex_data_init[idx];
-            float y = vertex_data_init[idx+1];
+        //for (size_t i = 0; i < vertex_count; ++i) {
+        //    const size_t idx = i*2;
+        //    float x = vertex_data_init[idx];
+        //    float y = vertex_data_init[idx+1];
 
-            vertex_data[idx] = x*cosf(rotangle) - y*sinf(rotangle);
-            vertex_data[idx+1] = x*sinf(rotangle) + y*cosf(rotangle);
-        }
+        //    vertex_data[idx] = x*cosf(rotangle) - y*sinf(rotangle);
+        //    vertex_data[idx+1] = x*sinf(rotangle) + y*cosf(rotangle);
+        //}
 
         wgpuQueueWriteBuffer(queue, vertex_buf, 0, vertex_data, vertex_buf_desc.size);
 
@@ -361,7 +386,8 @@ int main(int argc, char **argv) {
         if (red > 1.0 || red < 0.0) {
             step *= -1.0;
         }
-        color_attachment.clearValue = (WGPUColor) { red, 0.0, 1.0, 1.0 };
+        //color_attachment.clearValue = (WGPUColor) { red, 0.0, 1.0, 1.0 };
+        color_attachment.clearValue = (WGPUColor) { 0.05, 0.05, 0.05, 1.0 };
 
         WGPURenderPassDescriptor render_pass_desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
         render_pass_desc.colorAttachmentCount = 1;
