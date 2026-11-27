@@ -220,43 +220,39 @@ int main(int argc, char **argv) {
 
     WGPUQueue queue = wgpuDeviceGetQueue(device);
 
-
-    //const float vertex_data_init[] = {
-    //    -0.45f, 0.5f,
-    //    0.45f, 0.5f,
-    //    0.0f, -0.5f
-    //};
-
-    //const float vertex_data[] = {
-    //    -0.45f, 0.5f,
-    //    0.45f, 0.5f,
-    //    0.0f, -0.5f
-    //};
-
-    float vertex_data[] = {
-        // x0,  y0,  r0,  g0,  b0
-        -0.45f, 0.5f, 1.0f, 1.0f, 0.0f, // (yellow)
-    
-        // x1,  y1,  r1,  g1,  b1
-        0.45f, 0.5f, 1.0f, 0.0f, 1.0f, // (magenta)
-    
-        // ...
-        0.0f,  -0.5f, 0.0f, 1.0f, 1.0f, // (cyan)
-        0.47f, 0.47f, 1.0f, 0.0f, 0.0f, // (red)
-        0.25f,  0.0f, 0.0f, 1.0f, 0.0f, // (green)
-        0.69f,  0.0f, 0.0f, 0.0f, 1.0f  // (blue)
+    const float point_data[] = {
+        // x,   y,     r,   g,   b
+        -0.5, -0.5,   1.0, 0.0, 0.0,
+        +0.5, -0.5,   0.0, 1.0, 0.0,
+        +0.5, +0.5,   0.0, 0.0, 1.0,
+        -0.5, +0.5,   1.0, 1.0, 0.0
     };
 
+    const uint16_t index_data[] = {
+        0, 1, 2,
+        0, 2, 3
+    };
+
+    const size_t index_count = sizeof(index_data) / sizeof(index_data[0]);
+
+    const size_t point_elems = 2;
+
     const size_t stride_count = 5;
-    const size_t vertex_data_size = sizeof(vertex_data) / sizeof(vertex_data[0]);
-    const size_t vertex_count = vertex_data_size / stride_count;
 
-    WGPUBufferDescriptor vertex_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
-    vertex_buf_desc.size = sizeof(vertex_data);
-    vertex_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
-    WGPUBuffer vertex_buf = wgpuDeviceCreateBuffer(device, &vertex_buf_desc);
+    WGPUBufferDescriptor point_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+    point_buf_desc.size = sizeof(point_data);
+    point_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
+    WGPUBuffer point_buf = wgpuDeviceCreateBuffer(device, &point_buf_desc);
 
-    wgpuQueueWriteBuffer(queue, vertex_buf, 0, vertex_data, vertex_buf_desc.size);
+    wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
+
+    WGPUBufferDescriptor index_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+    // TODO: ensure size if a multiple of 4
+    index_buf_desc.size = sizeof(index_data);
+    index_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Index;
+    WGPUBuffer index_buf = wgpuDeviceCreateBuffer(device, &index_buf_desc);
+
+    wgpuQueueWriteBuffer(queue, index_buf, 0, index_data, index_buf_desc.size);
 
     WGPUVertexAttribute position_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
     position_attrib.shaderLocation = 0;
@@ -266,18 +262,18 @@ int main(int argc, char **argv) {
     WGPUVertexAttribute color_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
     color_attrib.shaderLocation = 1;
     color_attrib.format = WGPUVertexFormat_Float32x3;
-    color_attrib.offset = 2 * sizeof(vertex_data[0]);
+    color_attrib.offset = point_elems * sizeof(point_data[0]);
 
     WGPUVertexAttribute vertex_attribs[] = {
         position_attrib,
-	color_attrib,
+        color_attrib,
     };
 
 
     WGPUVertexBufferLayout vertex_buf_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
     vertex_buf_layout.attributeCount = sizeof(vertex_attribs) / sizeof(WGPUVertexAttribute);
     vertex_buf_layout.attributes = vertex_attribs;
-    vertex_buf_layout.arrayStride = stride_count * sizeof(vertex_data[0]);
+    vertex_buf_layout.arrayStride = stride_count * sizeof(point_data[0]);
     vertex_buf_layout.stepMode = WGPUVertexStepMode_Vertex;
 
 
@@ -344,7 +340,7 @@ int main(int argc, char **argv) {
         //    vertex_data[idx+1] = x*sinf(rotangle) + y*cosf(rotangle);
         //}
 
-        wgpuQueueWriteBuffer(queue, vertex_buf, 0, vertex_data, vertex_buf_desc.size);
+        wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
 
         glfwGetFramebufferSize(window, &width, &height);
 
@@ -399,9 +395,11 @@ int main(int argc, char **argv) {
 
         wgpuRenderPassEncoderSetPipeline(render_pass, render_pipeline);
 
-        wgpuRenderPassEncoderSetVertexBuffer(render_pass, 0, vertex_buf, 0, wgpuBufferGetSize(vertex_buf));
+        wgpuRenderPassEncoderSetVertexBuffer(render_pass, 0, point_buf, 0, wgpuBufferGetSize(point_buf));
 
-        wgpuRenderPassEncoderDraw(render_pass, vertex_count, 1, 0, 0);
+        wgpuRenderPassEncoderSetIndexBuffer(render_pass, index_buf, WGPUIndexFormat_Uint16, 0, wgpuBufferGetSize(index_buf));
+
+        wgpuRenderPassEncoderDrawIndexed(render_pass, index_count, 1, 0, 0, 0);
 
         wgpuRenderPassEncoderEnd(render_pass);
         wgpuRenderPassEncoderRelease(render_pass);
@@ -420,7 +418,8 @@ int main(int argc, char **argv) {
         wgpuTextureRelease(surface_tex.texture);
     }
  
-    wgpuBufferRelease(vertex_buf);
+    wgpuBufferRelease(point_buf);
+    wgpuBufferRelease(index_buf);
 
     wgpuSurfaceUnconfigure(surface);
     wgpuSurfaceRelease(surface);
