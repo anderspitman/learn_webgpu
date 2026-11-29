@@ -22,6 +22,14 @@ typedef struct {
     bool mapping_successful;
 } BufferMapContext;
 
+typedef struct {
+    float color[4];
+    float time;
+    float window_width;
+    float window_height;
+    float _pad[1];
+} MyUniforms;
+
 
 void sleep_ms(uint64_t ms) {
     struct timespec ts;
@@ -253,11 +261,15 @@ int main(int argc, char **argv) {
     wgpuQueueWriteBuffer(queue, index_buf, 0, index_data, index_buf_desc.size);
 
     WGPUBufferDescriptor uniform_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
-    uniform_buf_desc.size = 4 * sizeof(float);
+    uniform_buf_desc.size = sizeof(MyUniforms);
     uniform_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform;
     WGPUBuffer uniform_buf = wgpuDeviceCreateBuffer(device, &uniform_buf_desc);
-    float cur_time = 1.0f;
-    wgpuQueueWriteBuffer(queue, uniform_buf, 0, &cur_time, sizeof(cur_time));
+
+    MyUniforms uniforms = {0};
+    uniforms.time = 1.0f;
+    uniforms.window_width = width;
+    uniforms.window_height = height;
+    wgpuQueueWriteBuffer(queue, uniform_buf, 0, &uniforms, sizeof(uniforms));
 
     WGPUVertexAttribute position_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
     position_attrib.shaderLocation = 0;
@@ -391,9 +403,6 @@ int main(int argc, char **argv) {
 
         //wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
 
-        cur_time = glfwGetTime();
-        wgpuQueueWriteBuffer(queue, uniform_buf, 0, &cur_time, sizeof(float));
-
         glfwGetFramebufferSize(window, &width, &height);
 
         if (surface_config.width != width || surface_config.height != height || needs_reconfigure) {
@@ -402,6 +411,11 @@ int main(int argc, char **argv) {
             surface_config.height = height;
             wgpuSurfaceConfigure(surface, &surface_config);
         }
+
+        uniforms.time = glfwGetTime();
+        uniforms.window_width = width;
+        uniforms.window_height = height;
+        wgpuQueueWriteBuffer(queue, uniform_buf, 0, &uniforms, sizeof(uniforms));
 
         WGPUSurfaceTexture surface_tex = WGPU_SURFACE_TEXTURE_INIT;
         wgpuSurfaceGetCurrentTexture(surface, &surface_tex);
