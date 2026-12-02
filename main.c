@@ -221,6 +221,37 @@ void vec_print(Vec2 v) {
     printf("(%.4f, %.4f)\n", v.x, v.y);
 }
 
+void calc_miter_verts(
+    Vec2 prev_point,
+    Vec2 cur_point,
+    Vec2 next_point,
+    float stroke_width,
+    Vec2* left_vert,
+    Vec2* right_vert
+) {
+    Vec2 v1 = vec_sub(cur_point, prev_point);
+    Vec2 v2 = vec_sub(next_point, cur_point);
+
+    Vec2 d1 = vec_dir(v1);
+    Vec2 d2 = vec_dir(v2);
+
+    Vec2 n1 = vec_normal(d1);
+    Vec2 n2 = vec_normal(d2);
+
+    printf("normals:\n");
+    vec_print(n1);
+    vec_print(n2);
+
+    Vec2 left_vert_dir = vec_dir(vec_add(n1, n2));
+
+    float dot = vec_dot(left_vert_dir, n1);
+    float half_width = stroke_width / 2.0f;
+    float miter_width = half_width / dot;
+
+    *left_vert = vec_add(cur_point, vec_mul(left_vert_dir, miter_width));
+    *right_vert = vec_add(cur_point, vec_mul(left_vert_dir, -miter_width));
+}
+
 void polyline(
     const Vec2* in_points,
     const size_t in_len,
@@ -228,18 +259,24 @@ void polyline(
     size_t* num_vertices,
     uint16_t* out_indices,
     size_t* num_indices,
-    const size_t max_vertices
+    const size_t max_vertices,
+    bool closed
 ) {
     float stroke_width = 0.1f;
     float half_width = stroke_width / 2.0f;
 
-    //const Point* p = in_points;
-
     size_t vert_idx = 0;
 
-    Vec2 v0_norm_dir = vec_dir(vec_normal(vec_sub(in_points[1], in_points[0])));
-    out_vertices[vert_idx++] = vec_add(in_points[0], vec_mul(v0_norm_dir, half_width));
-    out_vertices[vert_idx++] = vec_add(in_points[0], vec_mul(v0_norm_dir, -half_width));
+    if (closed) {
+        // placeholders to be fixed up after loop
+        out_vertices[vert_idx++] = (Vec2){0};
+        out_vertices[vert_idx++] = (Vec2){0};
+    }
+    else {
+        Vec2 v0_norm_dir = vec_dir(vec_normal(vec_sub(in_points[1], in_points[0])));
+        out_vertices[vert_idx++] = vec_add(in_points[0], vec_mul(v0_norm_dir, half_width));
+        out_vertices[vert_idx++] = vec_add(in_points[0], vec_mul(v0_norm_dir, -half_width));
+    }
 
     for (size_t i = 1; i < (in_len - 1); ++i) {
 
@@ -249,31 +286,12 @@ void polyline(
         Vec2 p = in_points[i];
         Vec2 next = in_points[i+1];
 
-        Vec2 v1 = vec_sub(p, prev);
-        Vec2 v2 = vec_sub(next, p);
+        Vec2 left_miter_vert;
+        Vec2 right_miter_vert;
+        calc_miter_verts(prev, p, next, stroke_width, &left_miter_vert, &right_miter_vert);
 
-        Vec2 d1 = vec_dir(v1);
-        Vec2 d2 = vec_dir(v2);
-
-        Vec2 n1 = vec_normal(d1);
-        Vec2 n2 = vec_normal(d2);
-
-        printf("normals:\n");
-        vec_print(n1);
-        vec_print(n2);
-
-        Vec2 left_vert_dir = vec_dir(vec_add(n1, n2));
-
-        float dot = vec_dot(left_vert_dir, n1);
-        float miter_width = half_width / dot;
-
-        printf("left vert dir:\n");
-        vec_print(left_vert_dir);
-
-        Vec2 left_vert = vec_add(p, vec_mul(left_vert_dir, miter_width));
-        out_vertices[vert_idx++] = left_vert;
-        Vec2 right_vert = vec_add(p, vec_mul(left_vert_dir, -miter_width));
-        out_vertices[vert_idx++] = right_vert;
+        out_vertices[vert_idx++] = left_miter_vert;
+        out_vertices[vert_idx++] = right_miter_vert;
     }
     printf("\n");
 
@@ -291,9 +309,44 @@ void polyline(
     }
 
 
-    Vec2 v_end_norm_dir = vec_dir(vec_normal(vec_sub(in_points[in_len - 1], in_points[in_len - 2])));
-    out_vertices[vert_idx++] = vec_add(in_points[in_len - 1], vec_mul(v_end_norm_dir, half_width));
-    out_vertices[vert_idx++] = vec_add(in_points[in_len - 1], vec_mul(v_end_norm_dir, -half_width));
+    if (closed) {
+        Vec2 cur_point = {0};
+        Vec2 prev_point = {0};
+        Vec2 next_point = {0};
+        Vec2 left_miter_vert = {0};
+        Vec2 right_miter_vert = {0}; 
+
+        cur_point = in_points[in_len - 1];
+        prev_point = in_points[in_len - 2];
+        next_point = in_points[0];
+
+        calc_miter_verts(prev_point, cur_point, next_point, stroke_width, &left_miter_vert, &right_miter_vert);
+
+        out_vertices[vert_idx++] = left_miter_vert;
+        out_vertices[vert_idx++] = right_miter_vert;
+
+        cur_point = in_points[0];
+        prev_point = in_points[in_len - 1];
+        next_point = in_points[1];
+
+        calc_miter_verts(prev_point, cur_point, next_point, stroke_width, &left_miter_vert, &right_miter_vert);
+
+        out_vertices[0] = left_miter_vert;
+        out_vertices[1] = right_miter_vert;
+
+        size_t base = vert_idx - 2;
+        out_indices[ind_idx++] = base;
+        out_indices[ind_idx++] = base + 1;
+        out_indices[ind_idx++] = 0;
+        out_indices[ind_idx++] = 0;
+        out_indices[ind_idx++] = base + 1;
+        out_indices[ind_idx++] = 1;
+    }
+    else {
+        Vec2 v_end_norm_dir = vec_dir(vec_normal(vec_sub(in_points[in_len - 1], in_points[in_len - 2])));
+        out_vertices[vert_idx++] = vec_add(in_points[in_len - 1], vec_mul(v_end_norm_dir, half_width));
+        out_vertices[vert_idx++] = vec_add(in_points[in_len - 1], vec_mul(v_end_norm_dir, -half_width));
+    }
 
     *num_vertices = vert_idx;
     *num_indices = ind_idx;
@@ -322,7 +375,8 @@ int main(int argc, char **argv) {
     uint16_t indices[MAX_VERTICES];
     size_t num_indices = 0;
 
-    polyline(points, num_points, vertices, &num_vertices, indices, &num_indices, MAX_VERTICES);
+    const bool closed = true;
+    polyline(points, num_points, vertices, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
 
     printf("num_indices: %lu\n", num_indices);
 

@@ -29,7 +29,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
 
     out.position = vec4f(in.position.x + offset.x, (in.position.y + offset.y) * ratio, 0.0, 1.0);
-    out.color = in.color;
+    out.color = vec3(0.0, 0.0, 1.0);
     return out;
 }
 
