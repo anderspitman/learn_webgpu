@@ -217,6 +217,17 @@ float vec_dot(Vec2 v1, Vec2 v2) {
     return (v1.x * v2.x) + (v1.y * v2.y);
 }
 
+Vec2 vec_rot(Vec2 v, float angle_rad) {
+    float c = cos(angle_rad);
+    float s = sin(angle_rad);
+
+    Vec2 res;
+    res.x = (v.x * c) - (v.y * s);
+    res.y = (v.x * s) + (v.y * c);
+
+    return res;
+}
+
 void vec_print(Vec2 v) {
     printf("(%.4f, %.4f)\n", v.x, v.y);
 }
@@ -255,6 +266,7 @@ void calc_miter_verts(
 void polyline(
     const Vec2* in_points,
     const size_t in_len,
+    const float stroke_width,
     Vec2* out_vertices,
     size_t* num_vertices,
     uint16_t* out_indices,
@@ -262,7 +274,6 @@ void polyline(
     const size_t max_vertices,
     bool closed
 ) {
-    float stroke_width = 0.1f;
     float half_width = stroke_width / 2.0f;
 
     size_t vert_idx = 0;
@@ -352,7 +363,26 @@ void polyline(
     *num_indices = ind_idx;
 }
 
+#define PI 3.141592653
+#define FULL_CIRCLE_RADIANS (2*PI)
+void points_around_circle(float radius, float start_angle, size_t num_points, Vec2* out_points) {
+
+    double step = FULL_CIRCLE_RADIANS / (double)num_points;
+
+    Vec2 point;
+    point.x = cos(start_angle);
+    point.y = sin(start_angle);
+
+    size_t point_idx = 0;
+
+    for (size_t i = 0; i < num_points; ++i) {
+        out_points[point_idx++] = vec_mul(point, radius);
+        point = vec_rot(point, step);
+    }
+}
+
 #define MAX_VERTICES 100
+#define NUM_POINTS 6
 
 
 int main(int argc, char **argv) {
@@ -360,14 +390,10 @@ int main(int argc, char **argv) {
     int width = 0;
     int height = 0;
 
-    const Vec2 points[] = {
-        { 0.1f, 0.1f },
-        { 0.3f, 0.3f },
-        { 0.5f, 0.1f },
-        { 0.3f, -0.1f },
-    };
-
-    const size_t num_points = sizeof(points) / sizeof(points[0]);
+    Vec2 points[NUM_POINTS];
+    const float radius = 0.1;
+    const float start_angle = (2*PI)/NUM_POINTS;
+    points_around_circle(radius, start_angle, NUM_POINTS, points);
 
     Vec2 vertices[MAX_VERTICES];
     size_t num_vertices = 0;
@@ -376,7 +402,8 @@ int main(int argc, char **argv) {
     size_t num_indices = 0;
 
     const bool closed = true;
-    polyline(points, num_points, vertices, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
+    float stroke_width = 0.03f;
+    polyline(points, NUM_POINTS, stroke_width, vertices, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
 
     printf("num_indices: %lu\n", num_indices);
 
