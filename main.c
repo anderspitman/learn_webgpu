@@ -168,11 +168,177 @@ WGPUSurface create_surface(WGPUInstance instance, GLFWwindow *window) {
     return NULL;
 }
 
+typedef struct {
+    float x;
+    float y;
+} Vec2;
+
+Vec2 vec_dir(Vec2 v) {
+    float len = sqrt((v.x * v.x) + (v.y * v.y));
+
+    Vec2 dir;
+    dir.x = v.x / len;
+    dir.y = v.y / len;
+
+    return dir;
+}
+
+Vec2 vec_normal(Vec2 v) {
+
+    Vec2 normal;
+    normal.x = -v.y;
+    normal.y = v.x;
+
+    return normal;
+}
+
+Vec2 vec_sub(Vec2 b, Vec2 a) {
+    Vec2 sub;
+    sub.x = b.x - a.x;
+    sub.y = b.y - a.y;
+    return sub;
+}
+
+Vec2 vec_mul(Vec2 v, float val) {
+    Vec2 mul;
+    mul.x = v.x * val;
+    mul.y = v.y * val;
+    return mul;
+}
+
+Vec2 vec_add(Vec2 v1, Vec2 v2) {
+    Vec2 v;
+    v.x = v1.x + v2.x;
+    v.y = v1.y + v2.y;
+    return v;
+}
+
+float vec_dot(Vec2 v1, Vec2 v2) {
+    return (v1.x * v2.x) + (v1.y * v2.y);
+}
+
+void vec_print(Vec2 v) {
+    printf("(%.4f, %.4f)\n", v.x, v.y);
+}
+
+void polyline(
+    const Vec2* in_points,
+    const size_t in_len,
+    Vec2* out_vertices,
+    size_t* num_vertices,
+    uint16_t* out_indices,
+    size_t* num_indices,
+    const size_t max_vertices
+) {
+    float stroke_width = 0.1f;
+    float half_width = stroke_width / 2.0f;
+
+    //const Point* p = in_points;
+
+    size_t vert_idx = 0;
+
+    Vec2 v0_norm_dir = vec_dir(vec_normal(vec_sub(in_points[1], in_points[0])));
+    out_vertices[vert_idx++] = vec_add(in_points[0], vec_mul(v0_norm_dir, half_width));
+    out_vertices[vert_idx++] = vec_add(in_points[0], vec_mul(v0_norm_dir, -half_width));
+
+    for (size_t i = 1; i < (in_len - 1); ++i) {
+
+        printf("Point:\n");
+
+        Vec2 prev = in_points[i-1];
+        Vec2 p = in_points[i];
+        Vec2 next = in_points[i+1];
+
+        Vec2 v1 = vec_sub(p, prev);
+        Vec2 v2 = vec_sub(next, p);
+
+        Vec2 d1 = vec_dir(v1);
+        Vec2 d2 = vec_dir(v2);
+
+        Vec2 n1 = vec_normal(d1);
+        Vec2 n2 = vec_normal(d2);
+
+        printf("normals:\n");
+        vec_print(n1);
+        vec_print(n2);
+
+        Vec2 left_vert_dir = vec_dir(vec_add(n1, n2));
+
+        float dot = vec_dot(left_vert_dir, n1);
+        float miter_width = half_width / dot;
+
+        printf("left vert dir:\n");
+        vec_print(left_vert_dir);
+
+        Vec2 left_vert = vec_add(p, vec_mul(left_vert_dir, miter_width));
+        out_vertices[vert_idx++] = left_vert;
+        Vec2 right_vert = vec_add(p, vec_mul(left_vert_dir, -miter_width));
+        out_vertices[vert_idx++] = right_vert;
+    }
+    printf("\n");
+
+    size_t ind_idx = 0;
+    for (size_t i = 0; i < (in_len - 1); ++i) {
+        size_t base = i*2;
+
+        out_indices[ind_idx++] = base;
+        out_indices[ind_idx++] = base + 1;
+        out_indices[ind_idx++] = base + 2;
+
+        out_indices[ind_idx++] = base + 2;
+        out_indices[ind_idx++] = base + 1;
+        out_indices[ind_idx++] = base + 3;
+    }
+
+
+    Vec2 v_end_norm_dir = vec_dir(vec_normal(vec_sub(in_points[in_len - 1], in_points[in_len - 2])));
+    out_vertices[vert_idx++] = vec_add(in_points[in_len - 1], vec_mul(v_end_norm_dir, half_width));
+    out_vertices[vert_idx++] = vec_add(in_points[in_len - 1], vec_mul(v_end_norm_dir, -half_width));
+
+    *num_vertices = vert_idx;
+    *num_indices = ind_idx;
+}
+
+#define MAX_VERTICES 100
+
 
 int main(int argc, char **argv) {
 
     int width = 0;
     int height = 0;
+
+    const Vec2 points[] = {
+        { 0.1f, 0.1f },
+        { 0.3f, 0.3f },
+        { 0.5f, 0.1f },
+        { 0.3f, -0.1f },
+    };
+
+    const size_t num_points = sizeof(points) / sizeof(points[0]);
+
+    Vec2 vertices[MAX_VERTICES];
+    size_t num_vertices = 0;
+
+    uint16_t indices[MAX_VERTICES];
+    size_t num_indices = 0;
+
+    polyline(points, num_points, vertices, &num_vertices, indices, &num_indices, MAX_VERTICES);
+
+    printf("num_indices: %lu\n", num_indices);
+
+    float point_data[5*MAX_VERTICES];
+
+    printf("output:\n");
+    for (size_t i = 0; i < num_vertices; ++i) {
+        vec_print(vertices[i]);
+
+        float *point = &point_data[i*5];
+        point[0] = vertices[i].x;
+        point[1] = vertices[i].y;
+        point[2] = 1.0f;
+        point[3] = 0.0f;
+        point[4] = 1.0f;
+    }
 
     WGPUInstanceDescriptor instance_desc = WGPU_INSTANCE_DESCRIPTOR_INIT;
     instance_desc.nextInChain = NULL;
@@ -228,37 +394,39 @@ int main(int argc, char **argv) {
 
     WGPUQueue queue = wgpuDeviceGetQueue(device);
 
-    const float point_data[] = {
-        // x,   y,     r,   g,   b
-        -0.5, -0.5,   1.0, 0.0, 0.0,
-        +0.5, -0.5,   0.0, 1.0, 0.0,
-        +0.5, +0.5,   0.0, 0.0, 1.0,
-        -0.5, +0.5,   1.0, 1.0, 0.0
-    };
+    //const float point_data[] = {
+    //    // x,   y,     r,   g,   b
+    //    -0.5, -0.5,   1.0, 0.0, 0.0,
+    //    +0.5, -0.5,   0.0, 1.0, 0.0,
+    //    +0.5, +0.5,   0.0, 0.0, 1.0,
+    //    -0.5, +0.5,   1.0, 1.0, 0.0
+    //};
 
-    const uint16_t index_data[] = {
-        0, 1, 2,
-        0, 2, 3
-    };
+    //const uint16_t index_data[] = {
+    //    0, 1, 2,
+    //    0, 2, 3
+    //};
 
-    const size_t index_count = sizeof(index_data) / sizeof(index_data[0]);
+    //const size_t index_count = sizeof(index_data) / sizeof(index_data[0]);
 
     const size_t point_elems = 2;
 
     const size_t stride_count = 5;
 
     WGPUBufferDescriptor point_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
-    point_buf_desc.size = sizeof(point_data);
+    //point_buf_desc.size = sizeof(point_data);
+    point_buf_desc.size = 5*sizeof(float)*num_vertices;
     point_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
     WGPUBuffer point_buf = wgpuDeviceCreateBuffer(device, &point_buf_desc);
     wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
 
     WGPUBufferDescriptor index_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     // TODO: ensure size if a multiple of 4
-    index_buf_desc.size = sizeof(index_data);
+    //index_buf_desc.size = sizeof(index_data);
+    index_buf_desc.size = num_indices*sizeof(indices[0]);
     index_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Index;
     WGPUBuffer index_buf = wgpuDeviceCreateBuffer(device, &index_buf_desc);
-    wgpuQueueWriteBuffer(queue, index_buf, 0, index_data, index_buf_desc.size);
+    wgpuQueueWriteBuffer(queue, index_buf, 0, indices, index_buf_desc.size);
 
     WGPUBufferDescriptor uniform_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     uniform_buf_desc.size = sizeof(MyUniforms);
@@ -467,7 +635,7 @@ int main(int argc, char **argv) {
 
         wgpuRenderPassEncoderSetBindGroup(render_pass, 0, bind_group, 0, NULL);
 
-        wgpuRenderPassEncoderDrawIndexed(render_pass, index_count, 1, 0, 0, 0);
+        wgpuRenderPassEncoderDrawIndexed(render_pass, num_indices, 1, 0, 0, 0);
 
         wgpuRenderPassEncoderEnd(render_pass);
         wgpuRenderPassEncoderRelease(render_pass);
