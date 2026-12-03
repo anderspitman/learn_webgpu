@@ -141,6 +141,8 @@ WGPUSurface create_surface(WGPUInstance instance, GLFWwindow *window) {
 
     WGPUSurfaceDescriptor surface_desc = WGPU_SURFACE_DESCRIPTOR_INIT;
 
+    printf("Window protocol: ");
+
     switch (glfwGetPlatform()) {
         case GLFW_PLATFORM_X11: {
             printf("X11\n");
@@ -254,10 +256,6 @@ void calc_miter_verts(
     Vec2 n1 = vec_normal(d1);
     Vec2 n2 = vec_normal(d2);
 
-    printf("normals:\n");
-    vec_print(n1);
-    vec_print(n2);
-
     Vec2 left_vert_dir = vec_dir(vec_add(n1, n2));
 
     float dot = vec_dot(left_vert_dir, n1);
@@ -295,9 +293,6 @@ void polyline(
     }
 
     for (size_t i = 1; i < (in_len - 1); ++i) {
-
-        printf("Point:\n");
-
         Vec2 prev = in_points[i-1];
         Vec2 p = in_points[i];
         Vec2 next = in_points[i+1];
@@ -309,7 +304,6 @@ void polyline(
         out_vertices[vert_idx++] = left_miter_vert;
         out_vertices[vert_idx++] = right_miter_vert;
     }
-    printf("\n");
 
     size_t ind_idx = 0;
     for (size_t i = 0; i < (in_len - 1); ++i) {
@@ -409,8 +403,6 @@ int main(int argc, char **argv) {
     const bool closed = true;
     float stroke_width = 0.03f;
     polyline(points, NUM_POINTS, stroke_width, point_data, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
-
-    printf("num_indices: %lu\n", num_indices);
 
     ShipInstance ship_instances[] = {
         { .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
