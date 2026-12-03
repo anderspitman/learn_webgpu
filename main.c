@@ -30,6 +30,11 @@ typedef struct {
     float _pad[1];
 } MyUniforms;
 
+typedef struct {
+    float offset[2];
+    float color[4];
+} ShipInstance;
+
 
 void sleep_ms(uint64_t ms) {
     struct timespec ts;
@@ -421,6 +426,13 @@ int main(int argc, char **argv) {
         point[4] = 1.0f;
     }
 
+    ShipInstance ship_instances[] = {
+	{ .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
+	{ .offset = { 0.6f, 0.0f }, .color = { 0.0f, 1.0f, 1.0f, 1.0f } },	
+    };
+
+    const size_t num_ship_instances = sizeof(ship_instances) / sizeof(ShipInstance);
+
     WGPUInstanceDescriptor instance_desc = WGPU_INSTANCE_DESCRIPTOR_INIT;
     instance_desc.nextInChain = NULL;
 
@@ -509,6 +521,12 @@ int main(int argc, char **argv) {
     WGPUBuffer index_buf = wgpuDeviceCreateBuffer(device, &index_buf_desc);
     wgpuQueueWriteBuffer(queue, index_buf, 0, indices, index_buf_desc.size);
 
+    WGPUBufferDescriptor instance_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+    instance_buf_desc.size = sizeof(ship_instances);
+    instance_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
+    WGPUBuffer instance_buf = wgpuDeviceCreateBuffer(device, &instance_buf_desc);
+    wgpuQueueWriteBuffer(queue, instance_buf, 0, ship_instances, instance_buf_desc.size);
+
     WGPUBufferDescriptor uniform_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     uniform_buf_desc.size = sizeof(MyUniforms);
     uniform_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform;
@@ -535,12 +553,42 @@ int main(int argc, char **argv) {
         color_attrib,
     };
 
-
     WGPUVertexBufferLayout vertex_buf_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
     vertex_buf_layout.attributeCount = sizeof(vertex_attribs) / sizeof(WGPUVertexAttribute);
     vertex_buf_layout.attributes = vertex_attribs;
     vertex_buf_layout.arrayStride = stride_count * sizeof(point_data[0]);
     vertex_buf_layout.stepMode = WGPUVertexStepMode_Vertex;
+
+
+
+    WGPUVertexAttribute instance_offset_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
+    instance_offset_attrib.shaderLocation = 2;
+    instance_offset_attrib.format = WGPUVertexFormat_Float32x2;
+    instance_offset_attrib.offset = 0;
+
+    WGPUVertexAttribute instance_color_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
+    instance_color_attrib.shaderLocation = 3;
+    instance_color_attrib.format = WGPUVertexFormat_Float32x4;
+    instance_color_attrib.offset = 2 * sizeof(ship_instances[0].offset[0]);
+
+    WGPUVertexAttribute instance_attribs[] = {
+        instance_offset_attrib,
+	instance_color_attrib,
+    };
+
+    WGPUVertexBufferLayout instance_buf_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
+    instance_buf_layout.attributeCount = sizeof(instance_attribs) / sizeof(WGPUVertexAttribute);
+    instance_buf_layout.attributes = instance_attribs;
+    instance_buf_layout.arrayStride = sizeof(ShipInstance);
+    instance_buf_layout.stepMode = WGPUVertexStepMode_Instance;
+
+
+    WGPUVertexBufferLayout vertex_buf_layouts[] = {
+        vertex_buf_layout,
+	instance_buf_layout,
+    };
+
+
 
 
     WGPUShaderSourceWGSL wgsl_desc = WGPU_SHADER_SOURCE_WGSL_INIT;
@@ -596,8 +644,8 @@ int main(int argc, char **argv) {
     WGPURenderPipelineDescriptor pipeline_desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     pipeline_desc.vertex.module = shader_module;
     pipeline_desc.vertex.entryPoint = to_wgpu_string_view("vs_main");
-    pipeline_desc.vertex.bufferCount = 1;
-    pipeline_desc.vertex.buffers = &vertex_buf_layout;
+    pipeline_desc.vertex.bufferCount = sizeof(vertex_buf_layouts) / sizeof(WGPUVertexBufferLayout);
+    pipeline_desc.vertex.buffers = vertex_buf_layouts;
     pipeline_desc.layout = pipeline_layout;
 
 
@@ -640,6 +688,8 @@ int main(int argc, char **argv) {
                 //rotangle -= gamepad_state.axes[0] * rotstep;
             }
         }
+	
+        wgpuQueueWriteBuffer(queue, instance_buf, 0, ship_instances, instance_buf_desc.size);
 
         //for (size_t i = 0; i < vertex_count; ++i) {
         //    const size_t idx = i*2;
@@ -716,7 +766,9 @@ int main(int argc, char **argv) {
 
         wgpuRenderPassEncoderSetBindGroup(render_pass, 0, bind_group, 0, NULL);
 
-        wgpuRenderPassEncoderDrawIndexed(render_pass, num_indices, 1, 0, 0, 0);
+        wgpuRenderPassEncoderSetVertexBuffer(render_pass, 1, instance_buf, 0, wgpuBufferGetSize(instance_buf));
+
+        wgpuRenderPassEncoderDrawIndexed(render_pass, num_indices, num_ship_instances, 0, 0, 0);
 
         wgpuRenderPassEncoderEnd(render_pass);
         wgpuRenderPassEncoderRelease(render_pass);
