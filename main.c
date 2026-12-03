@@ -427,8 +427,8 @@ int main(int argc, char **argv) {
     }
 
     ShipInstance ship_instances[] = {
-	{ .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
-	{ .offset = { 0.6f, 0.0f }, .color = { 0.0f, 1.0f, 1.0f, 1.0f } },	
+        { .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
+	    { .offset = { 0.6f, 0.0f }, .color = { 0.0f, 1.0f, 1.0f, 1.0f } },	
     };
 
     const size_t num_ship_instances = sizeof(ship_instances) / sizeof(ShipInstance);
@@ -487,23 +487,7 @@ int main(int argc, char **argv) {
 
     WGPUQueue queue = wgpuDeviceGetQueue(device);
 
-    //const float point_data[] = {
-    //    // x,   y,     r,   g,   b
-    //    -0.5, -0.5,   1.0, 0.0, 0.0,
-    //    +0.5, -0.5,   0.0, 1.0, 0.0,
-    //    +0.5, +0.5,   0.0, 0.0, 1.0,
-    //    -0.5, +0.5,   1.0, 1.0, 0.0
-    //};
-
-    //const uint16_t index_data[] = {
-    //    0, 1, 2,
-    //    0, 2, 3
-    //};
-
-    //const size_t index_count = sizeof(index_data) / sizeof(index_data[0]);
-
     const size_t point_elems = 2;
-
     const size_t stride_count = 5;
 
     WGPUBufferDescriptor point_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
@@ -637,10 +621,6 @@ int main(int argc, char **argv) {
 
 
 
-
-
-
-
     WGPURenderPipelineDescriptor pipeline_desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     pipeline_desc.vertex.module = shader_module;
     pipeline_desc.vertex.entryPoint = to_wgpu_string_view("vs_main");
@@ -667,12 +647,8 @@ int main(int argc, char **argv) {
     WGPURenderPipeline render_pipeline = wgpuDeviceCreateRenderPipeline(device, &pipeline_desc); 
 
 
-    float red = 0.0;
-    float step = 0.01;
     float speed = 0.05;
     bool needs_reconfigure = false;
-    //float rotangle = 0.0;
-    //const float rotstep = 0.1;
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -698,17 +674,6 @@ int main(int argc, char **argv) {
         }
 	
         wgpuQueueWriteBuffer(queue, instance_buf, 0, ship_instances, instance_buf_desc.size);
-
-        //for (size_t i = 0; i < vertex_count; ++i) {
-        //    const size_t idx = i*2;
-        //    float x = vertex_data_init[idx];
-        //    float y = vertex_data_init[idx+1];
-
-        //    vertex_data[idx] = x*cosf(rotangle) - y*sinf(rotangle);
-        //    vertex_data[idx+1] = x*sinf(rotangle) + y*cosf(rotangle);
-        //}
-
-        //wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
 
         glfwGetFramebufferSize(window, &width, &height);
 
@@ -751,11 +716,6 @@ int main(int argc, char **argv) {
         color_attachment.view = tex_view;
         color_attachment.loadOp = WGPULoadOp_Clear;
         color_attachment.storeOp = WGPUStoreOp_Store;
-        red += step;
-        if (red > 1.0 || red < 0.0) {
-            step *= -1.0;
-        }
-        //color_attachment.clearValue = (WGPUColor) { red, 0.0, 1.0, 1.0 };
         color_attachment.clearValue = (WGPUColor) { 0.05, 0.05, 0.05, 1.0 };
 
         WGPURenderPassDescriptor render_pass_desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;

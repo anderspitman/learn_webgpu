@@ -26,17 +26,11 @@ struct InstanceInput {
 @vertex
 fn vs_main(in: VertexInput, instance: InstanceInput) -> VertexOutput {
     var out: VertexOutput;
-    //let ratio = 640.0 / 480.0;
+
     let ratio = uMyUniforms.windowWidth / uMyUniforms.windowHeight;
 
-    //var offset = vec2f(0.0, 0.0);
-    //offset += 0.3 * vec2f(cos(uMyUniforms.time), sin(uMyUniforms.time));
-
     let p = in.position + instance.offset;
-
-    //out.position = vec4f(in.position.x + offset.x, (in.position.y + offset.y) * ratio, 0.0, 1.0);
     out.position = vec4f(p.x, p.y * ratio, 0.0, 1.0);
-    //out.color = vec3(1.0, 0.0, 1.0);
     out.color = instance.color.rgb;
     return out;
 }
