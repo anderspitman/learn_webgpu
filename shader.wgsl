@@ -10,7 +10,6 @@ struct MyUniforms {
 
 struct VertexInput {
     @location(0) position: vec2f,
-    @location(1) color: vec3f,
 };
 
 struct VertexOutput {
@@ -19,8 +18,8 @@ struct VertexOutput {
 };
 
 struct InstanceInput {
-    @location(2) offset: vec2f,
-    @location(3) color: vec4f,
+    @location(1) offset: vec2f,
+    @location(2) color: vec4f,
 }
 
 @vertex

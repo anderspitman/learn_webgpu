@@ -400,7 +400,7 @@ int main(int argc, char **argv) {
     const float start_angle = (2*PI)/NUM_POINTS;
     points_around_circle(radius, start_angle, NUM_POINTS, points);
 
-    Vec2 vertices[MAX_VERTICES];
+    Vec2 point_data[MAX_VERTICES];
     size_t num_vertices = 0;
 
     uint16_t indices[MAX_VERTICES];
@@ -408,23 +408,9 @@ int main(int argc, char **argv) {
 
     const bool closed = true;
     float stroke_width = 0.03f;
-    polyline(points, NUM_POINTS, stroke_width, vertices, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
+    polyline(points, NUM_POINTS, stroke_width, point_data, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
 
     printf("num_indices: %lu\n", num_indices);
-
-    float point_data[5*MAX_VERTICES];
-
-    printf("output:\n");
-    for (size_t i = 0; i < num_vertices; ++i) {
-        vec_print(vertices[i]);
-
-        float *point = &point_data[i*5];
-        point[0] = vertices[i].x;
-        point[1] = vertices[i].y;
-        point[2] = 1.0f;
-        point[3] = 0.0f;
-        point[4] = 1.0f;
-    }
 
     ShipInstance ship_instances[] = {
         { .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
@@ -487,12 +473,8 @@ int main(int argc, char **argv) {
 
     WGPUQueue queue = wgpuDeviceGetQueue(device);
 
-    const size_t point_elems = 2;
-    const size_t stride_count = 5;
-
     WGPUBufferDescriptor point_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
-    //point_buf_desc.size = sizeof(point_data);
-    point_buf_desc.size = 5*sizeof(float)*num_vertices;
+    point_buf_desc.size = sizeof(Vec2)*num_vertices;
     point_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
     WGPUBuffer point_buf = wgpuDeviceCreateBuffer(device, &point_buf_desc);
     wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
@@ -527,37 +509,31 @@ int main(int argc, char **argv) {
     position_attrib.format = WGPUVertexFormat_Float32x2;
     position_attrib.offset = 0;
 
-    WGPUVertexAttribute color_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
-    color_attrib.shaderLocation = 1;
-    color_attrib.format = WGPUVertexFormat_Float32x3;
-    color_attrib.offset = point_elems * sizeof(point_data[0]);
-
     WGPUVertexAttribute vertex_attribs[] = {
         position_attrib,
-        color_attrib,
     };
 
     WGPUVertexBufferLayout vertex_buf_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
     vertex_buf_layout.attributeCount = sizeof(vertex_attribs) / sizeof(WGPUVertexAttribute);
     vertex_buf_layout.attributes = vertex_attribs;
-    vertex_buf_layout.arrayStride = stride_count * sizeof(point_data[0]);
+    vertex_buf_layout.arrayStride = sizeof(Vec2);
     vertex_buf_layout.stepMode = WGPUVertexStepMode_Vertex;
 
 
 
     WGPUVertexAttribute instance_offset_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
-    instance_offset_attrib.shaderLocation = 2;
+    instance_offset_attrib.shaderLocation = 1;
     instance_offset_attrib.format = WGPUVertexFormat_Float32x2;
     instance_offset_attrib.offset = 0;
 
     WGPUVertexAttribute instance_color_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
-    instance_color_attrib.shaderLocation = 3;
+    instance_color_attrib.shaderLocation = 2;
     instance_color_attrib.format = WGPUVertexFormat_Float32x4;
     instance_color_attrib.offset = 2 * sizeof(ship_instances[0].offset[0]);
 
     WGPUVertexAttribute instance_attribs[] = {
         instance_offset_attrib,
-	instance_color_attrib,
+        instance_color_attrib,
     };
 
     WGPUVertexBufferLayout instance_buf_layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
@@ -569,7 +545,7 @@ int main(int argc, char **argv) {
 
     WGPUVertexBufferLayout vertex_buf_layouts[] = {
         vertex_buf_layout,
-	instance_buf_layout,
+        instance_buf_layout,
     };
 
 
