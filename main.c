@@ -669,6 +669,7 @@ int main(int argc, char **argv) {
 
     float red = 0.0;
     float step = 0.01;
+    float speed = 0.05;
     bool needs_reconfigure = false;
     //float rotangle = 0.0;
     //const float rotstep = 0.1;
@@ -679,13 +680,20 @@ int main(int argc, char **argv) {
         GLFWgamepadstate gamepad_state = {0};
 
         if (glfwGetGamepadState(GLFW_JOYSTICK_1, &gamepad_state)) {
-
-            if (fabs(gamepad_state.axes[3]) > 0.1) {
-                red = -gamepad_state.axes[3];
+            if (fabs(gamepad_state.axes[0]) > 0.1) {
+                ship_instances[0].offset[0] += (speed * gamepad_state.axes[0]);
             }
 
-            if (fabs(gamepad_state.axes[0]) > 0.1) {
-                //rotangle -= gamepad_state.axes[0] * rotstep;
+            if (fabs(gamepad_state.axes[1]) > 0.1) {
+                ship_instances[0].offset[1] -= (speed * gamepad_state.axes[1]);
+            }
+
+            if (fabs(gamepad_state.axes[2]) > 0.1) {
+                ship_instances[1].offset[0] += (speed * gamepad_state.axes[2]);
+            }
+
+            if (fabs(gamepad_state.axes[3]) > 0.1) {
+                ship_instances[1].offset[1] -= (speed * gamepad_state.axes[3]);
             }
         }
 	
