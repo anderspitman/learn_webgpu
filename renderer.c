@@ -623,15 +623,17 @@ void renderer_render(Renderer* r, State* s) {
 
     wgpuQueueWriteBuffer(r->queue, r->instance_buf, 0, r->ship_instances, r->instance_buf_desc.size);
 
-    r->uniforms.time = s->time;
-    wgpuQueueWriteBuffer(r->queue, r->uniform_buf, 0, &r->uniforms, sizeof(r->uniforms));
-
     if (r->surface_config.width != s->width || r->surface_config.height != s->height || r->needs_reconfigure) {
         r->needs_reconfigure = false;
         r->surface_config.width = s->width;
         r->surface_config.height = s->height;
         wgpuSurfaceConfigure(r->surface, &r->surface_config);
     }
+
+    r->uniforms.time = s->time;
+    r->uniforms.window_width = s->width;
+    r->uniforms.window_height = s->height;
+    wgpuQueueWriteBuffer(r->queue, r->uniform_buf, 0, &r->uniforms, sizeof(r->uniforms));
 
     WGPUSurfaceTexture surface_tex = WGPU_SURFACE_TEXTURE_INIT;
     wgpuSurfaceGetCurrentTexture(r->surface, &surface_tex);
