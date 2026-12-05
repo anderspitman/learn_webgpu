@@ -369,23 +369,9 @@ void points_around_circle(float radius, float start_angle, size_t num_points, Ve
 #define NUM_POINTS 6
 
 
-Renderer* renderer_create() {
-    Renderer* r = malloc(sizeof(Renderer));
-    return r;
-}
+Renderer* renderer_create(State* s, GLFWwindow* window) {
 
-
-
-
-
-int main(int argc, char **argv) {
-
-    Renderer* r = renderer_create();
-    State state;
-    State* s = &state;
-
-    s->width = 0;
-    s->height = 0;
+    Renderer* r = malloc(sizeof(Renderer)); 
 
     Vec2 points[NUM_POINTS];
     const float radius = 0.1;
@@ -402,52 +388,51 @@ int main(int argc, char **argv) {
     float stroke_width = 0.03f;
     polyline(points, NUM_POINTS, stroke_width, point_data, &num_vertices, indices, &r->num_indices, MAX_VERTICES, closed);
 
-    ShipInstance ship_instances[] = {
-        { .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
-	    { .offset = { 0.6f, 0.0f }, .color = { 0.0f, 1.0f, 1.0f, 1.0f } },	
-    };
+    r->num_ship_instances = 2;
+    r->ship_instances = malloc(r->num_ship_instances * sizeof(ShipInstance));
 
-    r->num_ship_instances = sizeof(ship_instances) / sizeof(ShipInstance);
+    r->ship_instances[0].offset[0] = -0.5f;
+    r->ship_instances[0].offset[1] = 0.0f;
+    r->ship_instances[0].color[0] = 1.0f;
+    r->ship_instances[0].color[1] = 0.0f;
+    r->ship_instances[0].color[2] = 1.0f;
+    r->ship_instances[0].color[3] = 1.0f;
 
-    r->ship_instances = ship_instances;
+    r->ship_instances[1].offset[0] = 0.5f;
+    r->ship_instances[1].offset[1] = 0.0f;
+    r->ship_instances[1].color[0] = 0.0f;
+    r->ship_instances[1].color[1] = 1.0f;
+    r->ship_instances[1].color[2] = 1.0f;
+    r->ship_instances[1].color[3] = 1.0f;
 
     WGPUInstanceDescriptor instance_desc = WGPU_INSTANCE_DESCRIPTOR_INIT;
     instance_desc.nextInChain = NULL;
 
-    WGPUInstance instance = wgpuCreateInstance(&instance_desc);
-    CHECK(instance);
+    r->instance = wgpuCreateInstance(&instance_desc);
+    CHECK(r->instance);
 
-    CHECK(glfwInit());
-
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-
-    GLFWwindow *window = glfwCreateWindow(640, 480, "Learn WebGPU", NULL, NULL);
-    CHECK(window);
-
-    glfwGetFramebufferSize(window, &s->width, &s->height);
-
-    r->surface = create_surface(instance, window);
-    CHECK(r->surface);
+    r->surface = create_surface(r->instance, window);
+    CHECK(r->surface); 
 
 
     WGPURequestAdapterOptions adapter_options = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     adapter_options.powerPreference = WGPUPowerPreference_HighPerformance;
     adapter_options.compatibleSurface = r->surface;
 
-    WGPUAdapter adapter = get_adapter(instance, adapter_options);
+    r->adapter = get_adapter(r->instance, adapter_options);
 
     WGPUAdapterInfo adapter_info = WGPU_ADAPTER_INFO_INIT;
-    wgpuAdapterGetInfo(adapter, &adapter_info);
+    wgpuAdapterGetInfo(r->adapter, &adapter_info);
 
     printf("Device: %.*s\n", (int)adapter_info.device.length, adapter_info.device.data);
 
     wgpuAdapterInfoFreeMembers(adapter_info);
 
-    r->device = get_device(instance, adapter);
+    r->device = get_device(r->instance, r->adapter);
     CHECK(r->device);
 
     WGPUSurfaceCapabilities surface_caps = WGPU_SURFACE_CAPABILITIES_INIT;
-    WGPUStatus cap_status = wgpuSurfaceGetCapabilities(r->surface, adapter, &surface_caps);
+    WGPUStatus cap_status = wgpuSurfaceGetCapabilities(r->surface, r->adapter, &surface_caps);
     CHECK(WGPUStatus_Success == cap_status);
 
     r->surface_config = WGPU_SURFACE_CONFIGURATION_INIT;
@@ -460,7 +445,7 @@ int main(int argc, char **argv) {
     wgpuSurfaceConfigure(r->surface, &r->surface_config);
 
     wgpuSurfaceCapabilitiesFreeMembers(surface_caps);
-    wgpuAdapterRelease(adapter);
+    wgpuAdapterRelease(r->adapter);
 
 
     r->queue = wgpuDeviceGetQueue(r->device);
@@ -480,10 +465,10 @@ int main(int argc, char **argv) {
     wgpuQueueWriteBuffer(r->queue, r->index_buf, 0, indices, index_buf_desc.size);
 
     r->instance_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
-    r->instance_buf_desc.size = sizeof(ship_instances);
+    r->instance_buf_desc.size = r->num_ship_instances*sizeof(ShipInstance);
     r->instance_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
     r->instance_buf = wgpuDeviceCreateBuffer(r->device, &r->instance_buf_desc);
-    wgpuQueueWriteBuffer(r->queue, r->instance_buf, 0, ship_instances, r->instance_buf_desc.size);
+    wgpuQueueWriteBuffer(r->queue, r->instance_buf, 0, r->ship_instances, r->instance_buf_desc.size);
 
     WGPUBufferDescriptor uniform_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     uniform_buf_desc.size = sizeof(MyUniforms);
@@ -520,7 +505,7 @@ int main(int argc, char **argv) {
     WGPUVertexAttribute instance_color_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
     instance_color_attrib.shaderLocation = 2;
     instance_color_attrib.format = WGPUVertexFormat_Float32x4;
-    instance_color_attrib.offset = 2 * sizeof(ship_instances[0].offset[0]);
+    instance_color_attrib.offset = 2 * sizeof(r->ship_instances[0].offset[0]);
 
     WGPUVertexAttribute instance_attribs[] = {
         instance_offset_attrib,
@@ -547,7 +532,7 @@ int main(int argc, char **argv) {
 
     WGPUShaderModuleDescriptor module_desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     module_desc.nextInChain = &wgsl_desc.chain;
-    WGPUShaderModule shader_module = wgpuDeviceCreateShaderModule(r->device, &module_desc);
+    r->shader_module = wgpuDeviceCreateShaderModule(r->device, &module_desc);
 
 
 
@@ -564,13 +549,13 @@ int main(int argc, char **argv) {
     bind_group_layout_desc.nextInChain = NULL;
     bind_group_layout_desc.entryCount = 1;
     bind_group_layout_desc.entries = &bind_group_layout_entry;
-    WGPUBindGroupLayout bind_group_layout = wgpuDeviceCreateBindGroupLayout(r->device, &bind_group_layout_desc);
+    r->bind_group_layout = wgpuDeviceCreateBindGroupLayout(r->device, &bind_group_layout_desc);
 
     WGPUPipelineLayoutDescriptor pipeline_layout_desc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
     pipeline_layout_desc.nextInChain = NULL;
     pipeline_layout_desc.bindGroupLayoutCount = 1;
-    pipeline_layout_desc.bindGroupLayouts = &bind_group_layout;
-    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(r->device, &pipeline_layout_desc);
+    pipeline_layout_desc.bindGroupLayouts = &r->bind_group_layout;
+    r->pipeline_layout = wgpuDeviceCreatePipelineLayout(r->device, &pipeline_layout_desc);
 
 
     WGPUBindGroupEntry bind_group_entry = WGPU_BIND_GROUP_ENTRY_INIT;
@@ -580,7 +565,7 @@ int main(int argc, char **argv) {
     bind_group_entry.size = uniform_buf_desc.size;
 
     WGPUBindGroupDescriptor bind_group_desc = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    bind_group_desc.layout = bind_group_layout;
+    bind_group_desc.layout = r->bind_group_layout;
     bind_group_desc.entryCount = 1;
     bind_group_desc.entries = &bind_group_entry;
     r->bind_group = wgpuDeviceCreateBindGroup(r->device, &bind_group_desc);
@@ -589,15 +574,15 @@ int main(int argc, char **argv) {
 
 
     WGPURenderPipelineDescriptor pipeline_desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    pipeline_desc.vertex.module = shader_module;
+    pipeline_desc.vertex.module = r->shader_module;
     pipeline_desc.vertex.entryPoint = to_wgpu_string_view("vs_main");
     pipeline_desc.vertex.bufferCount = sizeof(vertex_buf_layouts) / sizeof(WGPUVertexBufferLayout);
     pipeline_desc.vertex.buffers = vertex_buf_layouts;
-    pipeline_desc.layout = pipeline_layout;
+    pipeline_desc.layout = r->pipeline_layout;
 
 
     WGPUFragmentState fragment_state = WGPU_FRAGMENT_STATE_INIT;
-    fragment_state.module = shader_module;
+    fragment_state.module = r->shader_module;
     fragment_state.entryPoint = to_wgpu_string_view("fs_main");
 
     WGPUColorTargetState color_target = WGPU_COLOR_TARGET_STATE_INIT;
@@ -611,8 +596,34 @@ int main(int argc, char **argv) {
     pipeline_desc.fragment = &fragment_state;
 
 
-    r->render_pipeline = wgpuDeviceCreateRenderPipeline(r->device, &pipeline_desc); 
+    r->render_pipeline = wgpuDeviceCreateRenderPipeline(r->device, &pipeline_desc);
 
+    return r;
+}
+
+
+
+
+
+int main(int argc, char **argv) {
+
+    State state;
+    State* s = &state;
+
+    s->width = 0;
+    s->height = 0;  
+
+
+    CHECK(glfwInit());
+
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+
+    GLFWwindow *window = glfwCreateWindow(640, 480, "Learn WebGPU", NULL, NULL);
+    CHECK(window);
+
+    glfwGetFramebufferSize(window, &s->width, &s->height);
+
+    Renderer* r = renderer_create(s, window);
 
     float speed = 0.05;
     r->needs_reconfigure = false;
@@ -624,19 +635,19 @@ int main(int argc, char **argv) {
 
         if (glfwGetGamepadState(GLFW_JOYSTICK_1, &gamepad_state)) {
             if (fabs(gamepad_state.axes[0]) > 0.1) {
-                ship_instances[0].offset[0] += (speed * gamepad_state.axes[0]);
+                r->ship_instances[0].offset[0] += (speed * gamepad_state.axes[0]);
             }
 
             if (fabs(gamepad_state.axes[1]) > 0.1) {
-                ship_instances[0].offset[1] -= (speed * gamepad_state.axes[1]);
+                r->ship_instances[0].offset[1] -= (speed * gamepad_state.axes[1]);
             }
 
             if (fabs(gamepad_state.axes[2]) > 0.1) {
-                ship_instances[1].offset[0] += (speed * gamepad_state.axes[2]);
+                r->ship_instances[1].offset[0] += (speed * gamepad_state.axes[2]);
             }
 
             if (fabs(gamepad_state.axes[3]) > 0.1) {
-                ship_instances[1].offset[1] -= (speed * gamepad_state.axes[3]);
+                r->ship_instances[1].offset[1] -= (speed * gamepad_state.axes[3]);
             }
         }
 	
@@ -659,15 +670,15 @@ int main(int argc, char **argv) {
     glfwDestroyWindow(window);
     glfwTerminate();
 
-    wgpuPipelineLayoutRelease(pipeline_layout);
-    wgpuBindGroupLayoutRelease(bind_group_layout);
+    wgpuPipelineLayoutRelease(r->pipeline_layout);
+    wgpuBindGroupLayoutRelease(r->bind_group_layout);
     wgpuBindGroupRelease(r->bind_group);
 
-    wgpuShaderModuleRelease(shader_module);
+    wgpuShaderModuleRelease(r->shader_module);
     wgpuRenderPipelineRelease(r->render_pipeline);
     wgpuQueueRelease(r->queue);
     wgpuDeviceRelease(r->device);
-    wgpuInstanceRelease(instance);
+    wgpuInstanceRelease(r->instance);
 
     return 0;
 }

@@ -24,6 +24,8 @@ typedef struct {
 } MyUniforms;
 
 typedef struct {
+    WGPUInstance instance;
+    WGPUAdapter adapter;
     WGPUDevice device;
     WGPUBufferDescriptor instance_buf_desc;
     WGPUQueue queue;
@@ -36,6 +38,9 @@ typedef struct {
     WGPUBuffer point_buf;
     WGPUBuffer index_buf;
     WGPUBindGroup bind_group;
+    WGPUPipelineLayout pipeline_layout;
+    WGPUBindGroupLayout bind_group_layout;
+    WGPUShaderModule shader_module;
     size_t num_indices;
     bool needs_reconfigure;
     ShipInstance* ship_instances;
