@@ -17,7 +17,7 @@ ${CC} \
     -I ./wgpu/include/ \
     -I ./glfw/include/ \
     -o ${TARGET} \
-    ${TARGET}.c \
+    ${TARGET}.c renderer.c \
     -L ./wgpu/lib/ \
     -L ./glfw/lib/ \
     -lwgpu_native \

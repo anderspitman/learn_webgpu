@@ -12,28 +12,13 @@
 #include <GLFW/glfw3.h>
 #include <GLFW/glfw3native.h>
 #include "gen_shader.h"
-
-
-#define CHECK(success) do { if (!(success)) { fprintf(stderr, "Failed on line %d\n", __LINE__); exit(1); } } while (0)
+#include "renderer.h"
 
 
 typedef struct {
     bool operation_ended;
     bool mapping_successful;
 } BufferMapContext;
-
-typedef struct {
-    float color[4];
-    float time;
-    float window_width;
-    float window_height;
-    float _pad[1];
-} MyUniforms;
-
-typedef struct {
-    float offset[2];
-    float color[4];
-} ShipInstance;
 
 
 void sleep_ms(uint64_t ms) {
@@ -384,10 +369,23 @@ void points_around_circle(float radius, float start_angle, size_t num_points, Ve
 #define NUM_POINTS 6
 
 
+Renderer* renderer_create() {
+    Renderer* r = malloc(sizeof(Renderer));
+    return r;
+}
+
+
+
+
+
 int main(int argc, char **argv) {
 
-    int width = 0;
-    int height = 0;
+    Renderer* r = renderer_create();
+    State state;
+    State* s = &state;
+
+    s->width = 0;
+    s->height = 0;
 
     Vec2 points[NUM_POINTS];
     const float radius = 0.1;
@@ -398,18 +396,20 @@ int main(int argc, char **argv) {
     size_t num_vertices = 0;
 
     uint16_t indices[MAX_VERTICES];
-    size_t num_indices = 0;
+    r->num_indices = 0;
 
     const bool closed = true;
     float stroke_width = 0.03f;
-    polyline(points, NUM_POINTS, stroke_width, point_data, &num_vertices, indices, &num_indices, MAX_VERTICES, closed);
+    polyline(points, NUM_POINTS, stroke_width, point_data, &num_vertices, indices, &r->num_indices, MAX_VERTICES, closed);
 
     ShipInstance ship_instances[] = {
         { .offset = { 0.0f, 0.0f }, .color = { 1.0f, 0.0f, 1.0f, 1.0f } },	
 	    { .offset = { 0.6f, 0.0f }, .color = { 0.0f, 1.0f, 1.0f, 1.0f } },	
     };
 
-    const size_t num_ship_instances = sizeof(ship_instances) / sizeof(ShipInstance);
+    r->num_ship_instances = sizeof(ship_instances) / sizeof(ShipInstance);
+
+    r->ship_instances = ship_instances;
 
     WGPUInstanceDescriptor instance_desc = WGPU_INSTANCE_DESCRIPTOR_INIT;
     instance_desc.nextInChain = NULL;
@@ -424,15 +424,15 @@ int main(int argc, char **argv) {
     GLFWwindow *window = glfwCreateWindow(640, 480, "Learn WebGPU", NULL, NULL);
     CHECK(window);
 
-    glfwGetFramebufferSize(window, &width, &height);
+    glfwGetFramebufferSize(window, &s->width, &s->height);
 
-    WGPUSurface surface = create_surface(instance, window);
-    CHECK(surface);
+    r->surface = create_surface(instance, window);
+    CHECK(r->surface);
 
 
     WGPURequestAdapterOptions adapter_options = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     adapter_options.powerPreference = WGPUPowerPreference_HighPerformance;
-    adapter_options.compatibleSurface = surface;
+    adapter_options.compatibleSurface = r->surface;
 
     WGPUAdapter adapter = get_adapter(instance, adapter_options);
 
@@ -443,58 +443,57 @@ int main(int argc, char **argv) {
 
     wgpuAdapterInfoFreeMembers(adapter_info);
 
-    WGPUDevice device = get_device(instance, adapter);
-    CHECK(device);
+    r->device = get_device(instance, adapter);
+    CHECK(r->device);
 
     WGPUSurfaceCapabilities surface_caps = WGPU_SURFACE_CAPABILITIES_INIT;
-    WGPUStatus cap_status = wgpuSurfaceGetCapabilities(surface, adapter, &surface_caps);
+    WGPUStatus cap_status = wgpuSurfaceGetCapabilities(r->surface, adapter, &surface_caps);
     CHECK(WGPUStatus_Success == cap_status);
 
-    WGPUSurfaceConfiguration surface_config = WGPU_SURFACE_CONFIGURATION_INIT;
-    surface_config.width = width;
-    surface_config.height = height;
-    surface_config.device = device;
-    surface_config.format = surface_caps.formats[0];
-    surface_config.presentMode = WGPUPresentMode_Fifo;
-    surface_config.alphaMode = WGPUCompositeAlphaMode_Auto;
-    wgpuSurfaceConfigure(surface, &surface_config);
+    r->surface_config = WGPU_SURFACE_CONFIGURATION_INIT;
+    r->surface_config.width = s->width;
+    r->surface_config.height = s->height;
+    r->surface_config.device = r->device;
+    r->surface_config.format = surface_caps.formats[0];
+    r->surface_config.presentMode = WGPUPresentMode_Fifo;
+    r->surface_config.alphaMode = WGPUCompositeAlphaMode_Auto;
+    wgpuSurfaceConfigure(r->surface, &r->surface_config);
 
     wgpuSurfaceCapabilitiesFreeMembers(surface_caps);
     wgpuAdapterRelease(adapter);
 
 
-    WGPUQueue queue = wgpuDeviceGetQueue(device);
+    r->queue = wgpuDeviceGetQueue(r->device);
 
     WGPUBufferDescriptor point_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     point_buf_desc.size = sizeof(Vec2)*num_vertices;
     point_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
-    WGPUBuffer point_buf = wgpuDeviceCreateBuffer(device, &point_buf_desc);
-    wgpuQueueWriteBuffer(queue, point_buf, 0, point_data, point_buf_desc.size);
+    r->point_buf = wgpuDeviceCreateBuffer(r->device, &point_buf_desc);
+    wgpuQueueWriteBuffer(r->queue, r->point_buf, 0, point_data, point_buf_desc.size);
 
     WGPUBufferDescriptor index_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     // TODO: ensure size if a multiple of 4
     //index_buf_desc.size = sizeof(index_data);
-    index_buf_desc.size = num_indices*sizeof(indices[0]);
+    index_buf_desc.size = r->num_indices*sizeof(indices[0]);
     index_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Index;
-    WGPUBuffer index_buf = wgpuDeviceCreateBuffer(device, &index_buf_desc);
-    wgpuQueueWriteBuffer(queue, index_buf, 0, indices, index_buf_desc.size);
+    r->index_buf = wgpuDeviceCreateBuffer(r->device, &index_buf_desc);
+    wgpuQueueWriteBuffer(r->queue, r->index_buf, 0, indices, index_buf_desc.size);
 
-    WGPUBufferDescriptor instance_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
-    instance_buf_desc.size = sizeof(ship_instances);
-    instance_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
-    WGPUBuffer instance_buf = wgpuDeviceCreateBuffer(device, &instance_buf_desc);
-    wgpuQueueWriteBuffer(queue, instance_buf, 0, ship_instances, instance_buf_desc.size);
+    r->instance_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
+    r->instance_buf_desc.size = sizeof(ship_instances);
+    r->instance_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex;
+    r->instance_buf = wgpuDeviceCreateBuffer(r->device, &r->instance_buf_desc);
+    wgpuQueueWriteBuffer(r->queue, r->instance_buf, 0, ship_instances, r->instance_buf_desc.size);
 
     WGPUBufferDescriptor uniform_buf_desc = WGPU_BUFFER_DESCRIPTOR_INIT;
     uniform_buf_desc.size = sizeof(MyUniforms);
     uniform_buf_desc.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Uniform;
-    WGPUBuffer uniform_buf = wgpuDeviceCreateBuffer(device, &uniform_buf_desc);
+    r->uniform_buf = wgpuDeviceCreateBuffer(r->device, &uniform_buf_desc);
 
-    MyUniforms uniforms = {0};
-    uniforms.time = 1.0f;
-    uniforms.window_width = width;
-    uniforms.window_height = height;
-    wgpuQueueWriteBuffer(queue, uniform_buf, 0, &uniforms, sizeof(uniforms));
+    r->uniforms.time = 1.0f;
+    r->uniforms.window_width = s->width;
+    r->uniforms.window_height = s->height;
+    wgpuQueueWriteBuffer(r->queue, r->uniform_buf, 0, &r->uniforms, sizeof(r->uniforms));
 
     WGPUVertexAttribute position_attrib = WGPU_VERTEX_ATTRIBUTE_INIT;
     position_attrib.shaderLocation = 0;
@@ -548,7 +547,7 @@ int main(int argc, char **argv) {
 
     WGPUShaderModuleDescriptor module_desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     module_desc.nextInChain = &wgsl_desc.chain;
-    WGPUShaderModule shader_module = wgpuDeviceCreateShaderModule(device, &module_desc);
+    WGPUShaderModule shader_module = wgpuDeviceCreateShaderModule(r->device, &module_desc);
 
 
 
@@ -565,18 +564,18 @@ int main(int argc, char **argv) {
     bind_group_layout_desc.nextInChain = NULL;
     bind_group_layout_desc.entryCount = 1;
     bind_group_layout_desc.entries = &bind_group_layout_entry;
-    WGPUBindGroupLayout bind_group_layout = wgpuDeviceCreateBindGroupLayout(device, &bind_group_layout_desc);
+    WGPUBindGroupLayout bind_group_layout = wgpuDeviceCreateBindGroupLayout(r->device, &bind_group_layout_desc);
 
     WGPUPipelineLayoutDescriptor pipeline_layout_desc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
     pipeline_layout_desc.nextInChain = NULL;
     pipeline_layout_desc.bindGroupLayoutCount = 1;
     pipeline_layout_desc.bindGroupLayouts = &bind_group_layout;
-    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(device, &pipeline_layout_desc);
+    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(r->device, &pipeline_layout_desc);
 
 
     WGPUBindGroupEntry bind_group_entry = WGPU_BIND_GROUP_ENTRY_INIT;
     bind_group_entry.binding = 0;
-    bind_group_entry.buffer = uniform_buf;
+    bind_group_entry.buffer = r->uniform_buf;
     bind_group_entry.offset = 0;
     bind_group_entry.size = uniform_buf_desc.size;
 
@@ -584,7 +583,7 @@ int main(int argc, char **argv) {
     bind_group_desc.layout = bind_group_layout;
     bind_group_desc.entryCount = 1;
     bind_group_desc.entries = &bind_group_entry;
-    WGPUBindGroup bind_group = wgpuDeviceCreateBindGroup(device, &bind_group_desc);
+    r->bind_group = wgpuDeviceCreateBindGroup(r->device, &bind_group_desc);
  
 
 
@@ -602,7 +601,7 @@ int main(int argc, char **argv) {
     fragment_state.entryPoint = to_wgpu_string_view("fs_main");
 
     WGPUColorTargetState color_target = WGPU_COLOR_TARGET_STATE_INIT;
-    color_target.format = surface_config.format;
+    color_target.format = r->surface_config.format;
     WGPUBlendState blend_state = WGPU_BLEND_STATE_INIT;
     color_target.blend = &blend_state;
 
@@ -612,11 +611,11 @@ int main(int argc, char **argv) {
     pipeline_desc.fragment = &fragment_state;
 
 
-    WGPURenderPipeline render_pipeline = wgpuDeviceCreateRenderPipeline(device, &pipeline_desc); 
+    r->render_pipeline = wgpuDeviceCreateRenderPipeline(r->device, &pipeline_desc); 
 
 
     float speed = 0.05;
-    bool needs_reconfigure = false;
+    r->needs_reconfigure = false;
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -641,106 +640,33 @@ int main(int argc, char **argv) {
             }
         }
 	
-        wgpuQueueWriteBuffer(queue, instance_buf, 0, ship_instances, instance_buf_desc.size);
+        glfwGetFramebufferSize(window, &s->width, &s->height);
 
-        glfwGetFramebufferSize(window, &width, &height);
+        r->uniforms.time = glfwGetTime();
+        r->uniforms.window_width = s->width;
+        r->uniforms.window_height = s->height; 
 
-        if (surface_config.width != width || surface_config.height != height || needs_reconfigure) {
-            needs_reconfigure = false;
-            surface_config.width = width;
-            surface_config.height = height;
-            wgpuSurfaceConfigure(surface, &surface_config);
-        }
-
-        uniforms.time = glfwGetTime();
-        uniforms.window_width = width;
-        uniforms.window_height = height;
-        wgpuQueueWriteBuffer(queue, uniform_buf, 0, &uniforms, sizeof(uniforms));
-
-        WGPUSurfaceTexture surface_tex = WGPU_SURFACE_TEXTURE_INIT;
-        wgpuSurfaceGetCurrentTexture(surface, &surface_tex);
-
-        switch (surface_tex.status) {
-            case WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal:
-            case WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal:
-                break;
-            case WGPUSurfaceGetCurrentTextureStatus_Outdated:
-                needs_reconfigure = true;
-                continue;
-            case WGPUSurfaceGetCurrentTextureStatus_Timeout:
-                continue;
-            default:
-                CHECK(NULL);
-                break;
-        }
-
-        WGPUTextureViewDescriptor tex_view_desc = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
-        tex_view_desc.label = to_wgpu_string_view("Surface texture view");
-        tex_view_desc.dimension = WGPUTextureViewDimension_2D;
-
-        WGPUTextureView tex_view = wgpuTextureCreateView(surface_tex.texture, &tex_view_desc);
-
-        WGPURenderPassColorAttachment color_attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
-        color_attachment.view = tex_view;
-        color_attachment.loadOp = WGPULoadOp_Clear;
-        color_attachment.storeOp = WGPUStoreOp_Store;
-        color_attachment.clearValue = (WGPUColor) { 0.05, 0.05, 0.05, 1.0 };
-
-        WGPURenderPassDescriptor render_pass_desc = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-        render_pass_desc.colorAttachmentCount = 1;
-        render_pass_desc.colorAttachments = &color_attachment;
-
-        WGPUCommandEncoderDescriptor enc_desc = WGPU_COMMAND_ENCODER_DESCRIPTOR_INIT;
-        WGPUCommandEncoder render_encoder = wgpuDeviceCreateCommandEncoder(device, &enc_desc);
-        WGPURenderPassEncoder render_pass = wgpuCommandEncoderBeginRenderPass(render_encoder, &render_pass_desc);
-
-        wgpuRenderPassEncoderSetPipeline(render_pass, render_pipeline);
-
-        wgpuRenderPassEncoderSetVertexBuffer(render_pass, 0, point_buf, 0, wgpuBufferGetSize(point_buf));
-
-        wgpuRenderPassEncoderSetIndexBuffer(render_pass, index_buf, WGPUIndexFormat_Uint16, 0, wgpuBufferGetSize(index_buf));
-
-        wgpuRenderPassEncoderSetBindGroup(render_pass, 0, bind_group, 0, NULL);
-
-        wgpuRenderPassEncoderSetVertexBuffer(render_pass, 1, instance_buf, 0, wgpuBufferGetSize(instance_buf));
-
-        wgpuRenderPassEncoderDrawIndexed(render_pass, num_indices, num_ship_instances, 0, 0, 0);
-
-        wgpuRenderPassEncoderEnd(render_pass);
-        wgpuRenderPassEncoderRelease(render_pass);
-
-        WGPUCommandBufferDescriptor cmd_buf_desc = WGPU_COMMAND_BUFFER_DESCRIPTOR_INIT;
-        WGPUCommandBuffer render_cmd_buf = wgpuCommandEncoderFinish(render_encoder, &cmd_buf_desc);
-
-        wgpuQueueSubmit(queue, 1, &render_cmd_buf);
-
-        wgpuCommandBufferRelease(render_cmd_buf);
-        wgpuCommandEncoderRelease(render_encoder);
-
-        wgpuSurfacePresent(surface);
-
-        wgpuTextureViewRelease(tex_view);
-        wgpuTextureRelease(surface_tex.texture);
+        renderer_render(r, s);
     }
  
-    wgpuBufferRelease(point_buf);
-    wgpuBufferRelease(index_buf);
-    wgpuBufferRelease(uniform_buf);
+    wgpuBufferRelease(r->point_buf);
+    wgpuBufferRelease(r->index_buf);
+    wgpuBufferRelease(r->uniform_buf);
 
-    wgpuSurfaceUnconfigure(surface);
-    wgpuSurfaceRelease(surface);
+    wgpuSurfaceUnconfigure(r->surface);
+    wgpuSurfaceRelease(r->surface);
 
     glfwDestroyWindow(window);
     glfwTerminate();
 
     wgpuPipelineLayoutRelease(pipeline_layout);
     wgpuBindGroupLayoutRelease(bind_group_layout);
-    wgpuBindGroupRelease(bind_group);
+    wgpuBindGroupRelease(r->bind_group);
 
     wgpuShaderModuleRelease(shader_module);
-    wgpuRenderPipelineRelease(render_pipeline);
-    wgpuQueueRelease(queue);
-    wgpuDeviceRelease(device);
+    wgpuRenderPipelineRelease(r->render_pipeline);
+    wgpuQueueRelease(r->queue);
+    wgpuDeviceRelease(r->device);
     wgpuInstanceRelease(instance);
 
     return 0;

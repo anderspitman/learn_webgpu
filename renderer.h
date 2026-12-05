@@ -1,0 +1,53 @@
+#ifndef _RENDERER_H_
+#define _RENDERER_H_
+
+#include <stdlib.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <webgpu/webgpu.h>
+
+
+#define CHECK(success) do { if (!(success)) { fprintf(stderr, "Failed on line %d\n", __LINE__); exit(1); } } while (0)
+
+
+typedef struct {
+    float offset[2];
+    float color[4];
+} ShipInstance;
+
+typedef struct {
+    float color[4];
+    float time;
+    float window_width;
+    float window_height;
+    float _pad[1];
+} MyUniforms;
+
+typedef struct {
+    WGPUDevice device;
+    WGPUBufferDescriptor instance_buf_desc;
+    WGPUQueue queue;
+    WGPUBuffer instance_buf;
+    WGPUSurfaceConfiguration surface_config;
+    WGPUSurface surface;
+    WGPUBuffer uniform_buf;
+    MyUniforms uniforms;
+    WGPURenderPipeline render_pipeline;
+    WGPUBuffer point_buf;
+    WGPUBuffer index_buf;
+    WGPUBindGroup bind_group;
+    size_t num_indices;
+    bool needs_reconfigure;
+    ShipInstance* ship_instances;
+    size_t num_ship_instances;
+} Renderer;
+
+typedef struct {
+    int width;
+    int height;
+} State;
+
+
+void renderer_render(Renderer* r, State* s);
+
+#endif /* _RENDERER_H_ */
