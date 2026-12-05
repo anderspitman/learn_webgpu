@@ -4,17 +4,29 @@
 #include <GLFW/glfw3.h>
 #include <GLFW/glfw3native.h>
 
+#include "hexaguns.h"
 #include "renderer.h"
+
+State* state_create() {
+    State* s = malloc(sizeof(State));
+    s->num_ships = 2;
+    s->ships = malloc(s->num_ships*sizeof(Ship));
+
+    s->width = 0;
+    s->height = 0;
+    
+    for (size_t i = 0; i < s->num_ships; ++i) {
+        s->ships[i].x = 0.0;
+        s->ships[i].y = 0.0;
+    }
+
+    return s;
+}
 
 
 int main(int argc, char **argv) {
 
-    State state;
-    State* s = &state;
-
-    s->width = 0;
-    s->height = 0;  
-
+    State* s = state_create();
 
     CHECK(glfwInit());
 
@@ -36,19 +48,19 @@ int main(int argc, char **argv) {
 
         if (glfwGetGamepadState(GLFW_JOYSTICK_1, &gamepad_state)) {
             if (fabs(gamepad_state.axes[0]) > 0.1) {
-                r->ship_instances[0].offset[0] += (speed * gamepad_state.axes[0]);
+                s->ships[0].x += (speed * gamepad_state.axes[0]);
             }
 
             if (fabs(gamepad_state.axes[1]) > 0.1) {
-                r->ship_instances[0].offset[1] -= (speed * gamepad_state.axes[1]);
+                s->ships[0].y -= (speed * gamepad_state.axes[1]);
             }
 
             if (fabs(gamepad_state.axes[2]) > 0.1) {
-                r->ship_instances[1].offset[0] += (speed * gamepad_state.axes[2]);
+                s->ships[1].x += (speed * gamepad_state.axes[2]);
             }
 
             if (fabs(gamepad_state.axes[3]) > 0.1) {
-                r->ship_instances[1].offset[1] -= (speed * gamepad_state.axes[3]);
+                s->ships[1].y -= (speed * gamepad_state.axes[3]);
             }
         }
 	

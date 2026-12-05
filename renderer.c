@@ -615,6 +615,12 @@ void renderer_destroy(Renderer* r) {
 
 
 void renderer_render(Renderer* r, State* s) {
+
+    for (size_t i = 0; i < s->num_ships; ++i) {
+        r->ship_instances[i].offset[0] = s->ships[i].x;
+        r->ship_instances[i].offset[1] = s->ships[i].y;
+    }
+
     wgpuQueueWriteBuffer(r->queue, r->instance_buf, 0, r->ship_instances, r->instance_buf_desc.size);
     wgpuQueueWriteBuffer(r->queue, r->uniform_buf, 0, &r->uniforms, sizeof(r->uniforms));
 

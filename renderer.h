@@ -6,12 +6,13 @@
 #include <stdio.h>
 #include <webgpu/webgpu.h>
 
-
 #define GLFW_INCLUDE_NONE
 #define GLFW_EXPOSE_NATIVE_X11
 #define GLFW_EXPOSE_NATIVE_WAYLAND
 #include <GLFW/glfw3.h>
 #include <GLFW/glfw3native.h>
+
+#include "hexaguns.h"
 
 
 #define CHECK(success) do { if (!(success)) { fprintf(stderr, "Failed on line %d\n", __LINE__); exit(1); } } while (0)
@@ -53,11 +54,6 @@ typedef struct {
     ShipInstance* ship_instances;
     size_t num_ship_instances;
 } Renderer;
-
-typedef struct {
-    int width;
-    int height;
-} State;
 
 
 Renderer* renderer_create(State* s, GLFWwindow* window);
