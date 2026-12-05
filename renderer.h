@@ -7,6 +7,13 @@
 #include <webgpu/webgpu.h>
 
 
+#define GLFW_INCLUDE_NONE
+#define GLFW_EXPOSE_NATIVE_X11
+#define GLFW_EXPOSE_NATIVE_WAYLAND
+#include <GLFW/glfw3.h>
+#include <GLFW/glfw3native.h>
+
+
 #define CHECK(success) do { if (!(success)) { fprintf(stderr, "Failed on line %d\n", __LINE__); exit(1); } } while (0)
 
 
@@ -53,6 +60,8 @@ typedef struct {
 } State;
 
 
+Renderer* renderer_create(State* s, GLFWwindow* window);
 void renderer_render(Renderer* r, State* s);
+void renderer_destroy(Renderer* r);
 
 #endif /* _RENDERER_H_ */
