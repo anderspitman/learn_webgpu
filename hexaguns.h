@@ -7,6 +7,7 @@ typedef struct {
 } Ship;
 
 typedef struct {
+    float time;
     int width;
     int height;
     Ship* ships;

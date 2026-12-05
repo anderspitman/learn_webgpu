@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
 	
         glfwGetFramebufferSize(window, &s->width, &s->height);
 
-        r->uniforms.time = glfwGetTime();
+        s->time = glfwGetTime();
 
         renderer_render(r, s);
     }
