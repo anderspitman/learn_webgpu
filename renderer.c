@@ -381,18 +381,23 @@ Renderer* renderer_create(State* s, GLFWwindow* window) {
     float stroke_width = 0.03f;
     polyline(points, NUM_POINTS, stroke_width, point_data, &num_vertices, indices, &r->num_indices, MAX_VERTICES, closed);
 
-    r->num_ship_instances = 2;
+    r->num_ship_instances = s->num_ships;
     r->ship_instances = malloc(r->num_ship_instances * sizeof(ShipInstance));
 
-    r->ship_instances[0].offset[0] = -0.5f;
-    r->ship_instances[0].offset[1] = 0.0f;
+    for (size_t i = 0; i < r->num_ship_instances; ++i) {
+        r->ship_instances[i].offset[0] = 0.0f;
+        r->ship_instances[i].offset[1] = 0.0f;
+        r->ship_instances[i].color[0] = 1.0f;
+        r->ship_instances[i].color[1] = 0.0f;
+        r->ship_instances[i].color[2] = 0.0f;
+        r->ship_instances[i].color[3] = 1.0f;
+    }
+
     r->ship_instances[0].color[0] = 1.0f;
     r->ship_instances[0].color[1] = 0.0f;
     r->ship_instances[0].color[2] = 1.0f;
     r->ship_instances[0].color[3] = 1.0f;
 
-    r->ship_instances[1].offset[0] = 0.5f;
-    r->ship_instances[1].offset[1] = 0.0f;
     r->ship_instances[1].color[0] = 0.0f;
     r->ship_instances[1].color[1] = 1.0f;
     r->ship_instances[1].color[2] = 1.0f;

@@ -16,7 +16,7 @@ State* state_create() {
     s->height = 0;
     
     for (size_t i = 0; i < s->num_ships; ++i) {
-        s->ships[i].x = 0.0;
+        s->ships[i].x = 0.3f * (float)i;
         s->ships[i].y = 0.0;
     }
 
