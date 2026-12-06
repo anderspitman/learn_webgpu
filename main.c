@@ -9,18 +9,51 @@
 
 State* state_create() {
     State* s = malloc(sizeof(State));
-    s->num_ships = 2;
+    s->num_ships = 4;
     s->ships = malloc(s->num_ships*sizeof(Ship));
 
     s->width = 0;
     s->height = 0;
     
     for (size_t i = 0; i < s->num_ships; ++i) {
+        s->ships[i].speed = 0.05f;
         s->ships[i].x = 0.3f * (float)i;
         s->ships[i].y = 0.0;
+        s->ships[i].vx = 0.0;
+        s->ships[i].vy = 0.0;
+
+        if (i > 1) {
+            s->ships[i].y = 0.1f * (float)i;
+            s->ships[i].vy = 0.2f;
+        }
     }
 
     return s;
+}
+
+void ai(State* s) {
+    for (size_t i = 0; i < s->num_ships; ++i) {
+        Ship* ship = &s->ships[i];
+
+        if (i > 1) {
+            if (ship->y > 0.8 || ship->y < -0.8) {
+                ship->vy *= -1.0f;
+            }
+        }
+    }
+}
+
+void physics(State* s) {
+    for (size_t i = 0; i < s->num_ships; ++i) {
+        Ship* ship = &s->ships[i];
+
+        if (fabs(ship->vx) > 0.1f) {
+            ship->x += ship->vx * ship->speed;
+        }
+        if (fabs(ship->vy) > 0.1f) {
+            ship->y += ship->vy * ship->speed;
+        }
+    }
 }
 
 
@@ -39,30 +72,20 @@ int main(int argc, char **argv) {
 
     Renderer* r = renderer_create(s, window);
 
-    float speed = 0.05;
-
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
         GLFWgamepadstate gamepad_state = {0};
 
         if (glfwGetGamepadState(GLFW_JOYSTICK_1, &gamepad_state)) {
-            if (fabs(gamepad_state.axes[0]) > 0.1) {
-                s->ships[0].x += (speed * gamepad_state.axes[0]);
-            }
-
-            if (fabs(gamepad_state.axes[1]) > 0.1) {
-                s->ships[0].y -= (speed * gamepad_state.axes[1]);
-            }
-
-            if (fabs(gamepad_state.axes[2]) > 0.1) {
-                s->ships[1].x += (speed * gamepad_state.axes[2]);
-            }
-
-            if (fabs(gamepad_state.axes[3]) > 0.1) {
-                s->ships[1].y -= (speed * gamepad_state.axes[3]);
-            }
+            s->ships[0].vx = gamepad_state.axes[0];
+            s->ships[0].vy = -gamepad_state.axes[1];
+            s->ships[1].vx = gamepad_state.axes[2];
+            s->ships[1].vy = -gamepad_state.axes[3];
         }
+
+        ai(s);
+        physics(s);
 	
         glfwGetFramebufferSize(window, &s->width, &s->height);
 

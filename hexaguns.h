@@ -4,6 +4,9 @@
 typedef struct {
     float x;
     float y;
+    float vx;
+    float vy;
+    float speed;
 } Ship;
 
 typedef struct {
